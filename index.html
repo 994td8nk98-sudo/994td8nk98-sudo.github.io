@@ -84,7 +84,7 @@ let mode=false;
 function start(m){if(typeof m==='boolean')mode=m;reset();if(mode)grid();state='play';menu.hidden=true;boostBtn.hidden=false;initAudio();SFX.click()}
 function title(){menu.hidden=false;menu.innerHTML=`<h1>DUST<br>REAVER</h1><p><b>Drag to steer.</b> Your guns fire by themselves. <b>BOOST</b> (or tap with a second finger) rams raiders and shrugs off damage.</p><p>Grab green fuel cans before the tank runs dry. Kill the War Rig to win upgrades.</p><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><p>Best: ${best}</p>`;$('go').onclick=()=>start(false);$('race').onclick=()=>start(true)}
 title();
-function boost(){if(state!=='play'||P.bcd>0)return;P.boost=1.6;P.bcd=7;SFX.boost();shake=8}
+function boost(){if(state!=='play'||P.bcd>0)return;P.boost=2;P.bcd=5.5;SFX.boost();shake=8}
 boostBtn.addEventListener('pointerdown',e=>{e.stopPropagation();boost()});
 $('snd').onclick=()=>{muted=!muted;initAudio();out&&(out.gain.value=muted?0:.9);$('snd').textContent=muted?'Sound off':'Sound on'};
 c.addEventListener('pointerdown',e=>{if(drag&&drag.id!==e.pointerId){boost();return}drag={id:e.pointerId,x:e.clientX,px:P.tx}});
@@ -124,17 +124,17 @@ function steerFoe(f,dt){
   toward(f,P.x+Math.sin(f.age*.9)*.9,.55,dt);
   if(!f.rage&&f.hp<f.full/2){f.rage=1;S.msg='THE RIG IS FURIOUS';S.mt=2;SFX.horn();for(const x of[-1.4,1.4])foes.push({kind:'bike',x,z:70,hp:2,w:.11,pts:100,hold:-8,cd:2,ph:rnd(0,6),age:0})}}
  for(const o of foes)if(o!==f&&o.kind!=='rig'&&f.kind!=='rig'&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<f.w+o.w)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt*.7,-1.8,1.8)}
-function grid(){S.race=true;S.goal=1800;S.msg='Get to 1st';S.nextBoss=Infinity;
- ['#c2452a','#c9962e','#5a6b8c','#d8d0c0','#6d7a3a'].forEach((color,i)=>foes.push({kind:'racer',color,x:[-1.2,1.1,-.6,.8,0][i],z:8+i*7,hp:999,w:.24,pts:0,v:41.5+i*1.2,age:0,ph:i*1.7}))}
+function grid(){S.race=true;S.goal=2200;S.msg='Get to 1st';S.nextBoss=Infinity;
+ ['#c2452a','#c9962e','#5a6b8c','#d8d0c0','#6d7a3a'].forEach((color,i)=>foes.push({kind:'racer',color,x:[-1.2,1.1,-.6,.8,0][i],z:8+i*7,hp:999,w:.24,pts:0,v:56.5+i*2,age:0,ph:i*1.7}))}
 const place=()=>1+foes.filter(f=>f.kind==='racer'&&f.z>0).length,ordinal=n=>n+(['st','nd','rd'][n-1]||'th');
-function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-6:f.z<-14?9:0,burstSpeed=Math.sin(f.age*.5+f.ph*3)>.85?9:0;f.z+=(Math.min(f.v,34+f.age*4)+rubber+burstSpeed-speed)*dt;
+function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-9:f.z<-20?3:0,burstSpeed=Math.sin(f.age*.5+f.ph*3)>.9?5:0;f.z+=(Math.min(f.v,38+f.age*1.3)+rubber+burstSpeed-speed)*dt;
   f.x=clamp(f.x+Math.cos(f.age*.9+f.ph)*dt*.45,-1.7,1.7);
   for(const o of foes)if(o!==f&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<.45)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt,-1.7,1.7);
   if(Math.abs(f.z)<3.6&&Math.abs(f.x-P.x)<.56){const side=P.x<f.x?1:-1;f.x=clamp(P.x+side*.58,-2.3,2.3);P.tx=clamp(P.tx-side*.3,-1.8,1.8);if(P.boost>0){f.z-=3;SFX.ping()}else hurt(5)}}
  if(S.dist>=S.goal)finish()}
 function finish(){const n=place();state='over';boostBtn.hidden=true;SFX[n<4?'win':'over']();menu.hidden=false;
  menu.innerHTML=`<h1>${ordinal(n).toUpperCase()}</h1><p>${n===1?'You won the run.':'Save your boost for the final stretch.'}<br>Time ${S.t.toFixed(1)} s</p><button class="btn" id="go">Race again</button><button class="btn" id="back">Menu</button>`;setTimeout(()=>{const b=$('go');if(b){b.onclick=start;$('back').onclick=()=>{reset();state='menu';title()}}},500)}
-function update(dt){S.t+=dt;const boosting=P.boost>0,speed=boosting?(S.race?64:75):S.race?40:36+Math.min(S.level*3,15);S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
+function update(dt){S.t+=dt;const boosting=P.boost>0,speed=S.race?(boosting?88:Math.min(62,42+S.t*1.3)):boosting?85:Math.min(58,39+(S.level-1)*4+S.t*.3);S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
  S.dist+=speed*dt*.55;S.score+=speed*dt*.3;S.mt-=dt;P.boost-=dt;if(P.bcd>0&&P.bcd<=dt)SFX.ready();P.bcd-=dt;if(P.fuel<25&&(S.low=(S.low||0)-dt)<=0){S.low=1.4;SFX.low()}P.inv-=dt;
  P.fuel-=dt*(S.race?0:3)*P.tank*(boosting?1.6:1);
  if(Math.random()<dt*.25)S.tc=rnd(-.7,.7);S.curve+=(S.tc-S.curve)*dt*.6;
