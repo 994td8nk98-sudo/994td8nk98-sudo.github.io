@@ -14,6 +14,8 @@ canvas#c{display:block;width:100%;height:100%}
 #goal{position:absolute;left:14px;top:48px;font-size:13px;text-shadow:0 1px 4px #000}
 #map{position:absolute;left:14px;top:72px;width:104px;height:104px;border-radius:8px;border:1px solid #f3d9a466;background:#0b0f18c0}
 #place{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:20px;font-weight:900;color:#ffd36a;text-shadow:0 2px 8px #000;pointer-events:none}
+#near{position:absolute;left:14px;top:180px;font-size:12px;max-width:150px;text-shadow:0 1px 4px #000;pointer-events:none}
+@media (orientation:landscape) and (max-height:500px){#near{left:126px;top:74px;max-width:none;white-space:nowrap}}
 #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#070a10}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -22,6 +24,7 @@ canvas#c{display:block;width:100%;height:100%}
 <svg id="wheel" viewBox="-60 -60 120 120" aria-label="Steering wheel"><g id="rim"><circle r="52" fill="#0b0f1870" stroke="#222a38" stroke-width="13"/><circle r="52" fill="none" stroke="#f3d9a4" stroke-width="2"/><path d="M-48 0H48M0 0V48" stroke="#8a93a6" stroke-width="9"/><circle r="15" fill="#e2561f"/><rect x="-5" y="-59" width="10" height="13" rx="2" fill="#3fd0c0"/></g></svg>
 <button class="b pedal" id="brake">BRAKE</button><button class="b pedal" id="gas">GAS</button>
 <div id="place"></div>
+<div id="near"></div>
 <div id="load">Building the city…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -78,7 +81,7 @@ const BUILD={
   for(let i=-3;i<=3;i++)beam(g,copper,[i*.5,41.5,0],[i*1.5,45-Math.abs(i)*.4,0],.35);beam(g,copper,[2,35,0],[6,47,0],1.4);part(g,CY,copper,6,47.6,0,2.4,1,2.4);part(g,CN,gold,6,49.8,0,2,3.6,2);beam(g,copper,[-2,34,0],[-4,31,2],1.3);part(g,BX,copper,-4.3,32,2.4,3,4.4,.7).rotation.z=.35;return[[0,0,11,11]]},
  'Colosseum'(g){const tiers=[[0,36],[6,36],[12,36]];for(const[y]of tiers)for(let i=0;i<36;i++){const a=i/36*6.283,x=Math.cos(a)*20,z=Math.sin(a)*17;if(y===12&&i>6&&i<16)continue;part(g,BX,stone,x,y+2.5,z,1.6,5,1.6).rotation.y=-a;const n=(i+.5)/36*6.283,b=part(g,BX,stone,Math.cos(n)*20,y+5.4,Math.sin(n)*17,3.8,1.2,2);b.rotation.y=Math.atan2(-Math.cos(n)*17,-Math.sin(n)*20)}part(g,CY,shade,0,6,0,34,12,28);return[[0,0,21,18]]}};
 const BALL0=new THREE.SphereGeometry(.5,16,12);
-const SPOTS={'10,9':'Taj Mahal','11,10':'Leaning Tower of Pisa','10,8':'Eiffel Tower','11,8':'Statue of Liberty','11,9':'Big Ben','10,7':'Pyramids of Giza','11,11':'Colosseum'},marks=[];
+const SPOTS={'4,6':'Taj Mahal','17,4':'Leaning Tower of Pisa','11,5':'Eiffel Tower','19,15':'Statue of Liberty','4,16':'Big Ben','12,18':'Pyramids of Giza','14,11':'Colosseum'},marks=[];
 for(let i=0;i<N;i++)for(let j=0;j<N;j++){const cx=-HALF+i*P+P/2,cz=-HALF+j*P+P/2,solid=[];blocks.set(i+','+j,solid);
  const name=SPOTS[i+','+j];if(name){const g=new THREE.Group();for(const[x,z,hw,hd]of BUILD[name](g))solid.push([cx+x,cz+z,hw,hd]);g.position.set(cx,0,cz);scene.add(g);marks.push({name,x:cx,z:cz});parks.push([cx,.02,cz,P-ROAD*2,.12,P-ROAD*2]);continue}
  if((i*7+j*13)%17===5){parks.push([cx,.02,cz,P-ROAD*2-4,.15,P-ROAD*2-4]);for(let k=0;k<14;k++){const x=cx+rnd(-19,19),z=cz+rnd(-19,19),s=rnd(.8,1.5);trunks.push([x,0,z,.8*s,4*s,.8*s]);crowns.push([x,3*s,z,5*s,6*s,5*s]);solid.push([x,z,.7,.7])}continue}
@@ -208,7 +211,10 @@ function update(dt){const kx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||k
  $('rim').setAttribute('transform',`rotate(${wheelAng})`);$('spd').firstChild.nodeValue=Math.round(Math.abs(c.v)*2.237)+' '}
 function miniMap(){const far=m=>Math.hypot(car1.x-m.x,car1.z-m.z),near=marks.filter(m=>far(m)<46).sort((a,b)=>far(a)-far(b))[0];$('place').textContent=near?near.name:'';const q=$('map').getContext('2d'),s=208/(P*7),c=car1;q.clearRect(0,0,208,208);q.save();q.translate(104,104);q.rotate(c.yaw);q.scale(s,s);q.translate(-c.x,-c.z);q.strokeStyle='#5a667c';q.lineWidth=ROAD*2;q.beginPath();
  for(let i=0;i<=N;i++){const a=-HALF+i*P;q.moveTo(a,-HALF);q.lineTo(a,HALF);q.moveTo(-HALF,a);q.lineTo(HALF,a)}q.stroke();q.fillStyle='#3fe0d0';for(const r of rings)if(!r.got){q.beginPath();q.arc(r.m.position.x,r.m.position.z,9,0,7);q.fill()}q.fillStyle='#ffd36a';for(const m of marks)q.fillRect(m.x-10,m.z-10,20,20);q.restore();
- q.fillStyle='#e2561f';q.beginPath();q.moveTo(104,92);q.lineTo(112,114);q.lineTo(96,114);q.fill()}
+ q.fillStyle='#e2561f';// landmarks out of range sit on the edge of the map, pointing the way
+ const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw);let best=null,bd=1e9;q.fillStyle='#ffd36a';
+ for(const m of marks){const dx=m.x-c.x,dz=m.z-c.z,d=Math.hypot(dx,dz);if(d<bd){bd=d;best=m}let px=(dx*cos-dz*sin)*s,py=(dx*sin+dz*cos)*s;const k=Math.max(Math.abs(px),Math.abs(py));if(k>96){px*=96/k;py*=96/k;q.beginPath();q.arc(104+px,104+py,7,0,7);q.fill()}}
+ $('near').textContent='Nearest: '+best.name+', '+Math.round(bd)+' m';q.fillStyle='#e2561f';q.beginPath();q.moveTo(104,92);q.lineTo(112,114);q.lineTo(96,114);q.fill()}
 function render(){let d=((car1.yaw-camYaw+Math.PI*3)%(Math.PI*2))-Math.PI;camYaw+=d*.09;
  let dist=9.5;while(dist>3&&hit(car1.x+Math.sin(camYaw)*dist,car1.z+Math.cos(camYaw)*dist))dist-=.5;
  cam.position.set(car1.x+Math.sin(camYaw)*dist,3.9,car1.z+Math.cos(camYaw)*dist);cam.lookAt(car1.x-Math.sin(camYaw)*6,1.6,car1.z-Math.cos(camYaw)*6);cam.updateMatrixWorld();
