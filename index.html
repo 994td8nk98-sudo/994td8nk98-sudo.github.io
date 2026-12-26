@@ -47,6 +47,8 @@ a.btn{text-decoration:none;display:inline-block}
 #menu #race,#menu #go,#menu #world,#menu #help,#menu #res,#menu #quit,#menu #begin{width:230px;box-sizing:border-box;text-align:left;padding:9px 18px}
 #menu .maps{justify-content:flex-start}#menu table{font-size:12px}#menu td,#menu th{padding:3px 6px}
 @media (orientation:landscape) and (max-height:500px){#menu{gap:6px;padding:8px 26px}#menu h1{font-size:30px}#menu .btn{padding:5px 14px}#menu #race,#menu #go,#menu #world,#menu #help,#menu #res,#menu #quit,#menu #begin{padding:6px 18px;min-width:0}}
+table.results{min-width:240px;font-variant-numeric:tabular-nums}.results i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}.results tr.me{background:#3fd0c040;font-weight:700}
+@media (orientation:landscape) and (max-height:500px){#menu table.results{font-size:12px}#menu .results td,#menu .results th{padding:1px 8px}}
 </style>
 </head>
 <body>
@@ -166,15 +168,19 @@ function steerFoe(f,dt){
   if(!f.rage&&f.hp<f.full/2){f.rage=1;S.msg='THE RIG IS FURIOUS';S.mt=2;SFX.horn();for(const x of[-1.4,1.4])foes.push({kind:'bike',x,z:70,hp:2,w:.11,pts:100,hold:-8,cd:2,ph:rnd(0,6),age:0})}}
  for(const o of foes)if(o!==f&&o.kind!=='rig'&&f.kind!=='rig'&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<f.w+o.w)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt*.7,-1.8,1.8)}
 function grid(){S.race=true;S.goal=1600;S.msg='Get to 1st';S.nextBoss=Infinity;
- ['#c2452a','#c9962e','#5a6b8c','#d8d0c0','#6d7a3a'].forEach((color,i)=>foes.push({kind:'racer',color,x:[-1.2,1.1,-.6,.8,0][i],z:8+i*7,hp:999,w:.24,pts:0,v:LEVELS[level].v+i*1.8,age:0,ph:i*1.7}))}
-const place=()=>1+foes.filter(f=>f.kind==='racer'&&f.z>0).length,ordinal=n=>n+(['st','nd','rd'][n-1]||'th');
+ ['#c2452a','#c9962e','#5a6b8c','#d8d0c0','#6d7a3a'].forEach((color,i)=>foes.push({kind:'racer',color,name:['Viper','Rusty','Blaze','Ghost','Moss'][i],x:[-1.2,1.1,-.6,.8,0][i],z:8+i*7,hp:999,w:.24,pts:0,v:LEVELS[level].v+i*1.8,age:0,ph:i*1.7}))}
+const place=()=>1+foes.filter(f=>f.kind==='racer'&&(f.done!==undefined||f.z>0)).length,ordinal=n=>n+(['st','nd','rd'][n-1]||'th');
 function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-9:f.z<-10?LEVELS[level].catchUp:0,burstSpeed=Math.sin(f.age*.5+f.ph*3)>.85?LEVELS[level].surge:0;f.z+=(Math.min(f.v,32+f.age*1.3)+rubber+burstSpeed-speed)*dt;
   f.x=clamp(f.x+Math.cos(f.age*.9+f.ph)*dt*.45,-1.7,1.7);
   for(const o of foes)if(o!==f&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<.45)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt,-1.7,1.7);
   if(Math.abs(f.z)<3.6&&Math.abs(f.x-P.x)<.56){const side=P.x<f.x?1:-1;f.x=clamp(P.x+side*.58,-2.3,2.3);P.tx=clamp(P.tx-side*.3,-1.8,1.8);if(P.boost>0){f.z-=3;SFX.ping()}else hurt(5)}}
+ for(const f of foes)if(f.kind==='racer'&&f.done===undefined&&f.z>=(S.goal-S.dist)*1.8)f.done=S.t;
  if(S.dist>=S.goal)finish()}
 function finish(){$('pause').hidden=true;const n=place();state='over';boostBtn.hidden=true;SFX[n<4?'win':'over']();menu.hidden=false;
- menu.innerHTML=`<h1>${ordinal(n).toUpperCase()}</h1><p>${n===1?'You won the run.':'Save your boost for the final stretch.'}<br>Time ${S.t.toFixed(1)} s</p><button class="btn" id="go">Race again</button><button class="btn" id="back">Menu</button>`;setTimeout(()=>{const b=$('go');if(b&&$('back')){b.onclick=start;$('back').onclick=()=>{reset();state='menu';title()}}},500)}
+ // rivals still on the track get a projected time from how far behind they are
+ const rows=foes.filter(f=>f.kind==='racer').map(f=>({name:f.name,color:f.color,t:f.done??S.t+Math.max(.1,((S.goal-S.dist)*1.8-f.z)/f.v),est:f.done===undefined}));
+ rows.push({name:'You',color:'#2f7f86',t:S.t,me:1});rows.sort((a,b)=>a.t-b.t);
+ menu.innerHTML=`<h1>${ordinal(n).toUpperCase()}</h1><table class="results"><tr><th>Pos</th><th>Racer</th><th>Time</th></tr>${rows.map((r,i)=>`<tr${r.me?' class="me"':''}><td>${ordinal(i+1)}</td><td><i style="background:${r.color}"></i>${r.name}</td><td>${r.est?'~':''}${r.t.toFixed(1)} s</td></tr>`).join('')}</table><div class="maps"><button class="btn" id="go">Race again</button><button class="btn" id="back">Menu</button></div>`;setTimeout(()=>{const b=$('go');if(b&&$('back')){b.onclick=start;$('back').onclick=()=>{reset();state='menu';title()}}},500)}
 function update(dt){S.t+=dt;const boosting=P.boost>0,speed=(S.race?(boosting?64:Math.min(46,32+S.t)):boosting?62:Math.min(45,32+(S.level-1)*3+S.t*.25))*(S.slow>0&&!boosting?.7:1);S.slow-=dt;S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
  S.dist+=speed*dt*.55;S.score+=speed*dt*.3;S.mt-=dt;P.boost-=dt;if(P.bcd>0&&P.bcd<=dt)SFX.ready();P.bcd-=dt;if(P.fuel<25&&(S.low=(S.low||0)-dt)<=0){S.low=1.4;SFX.low()}P.inv-=dt;
  P.fuel-=dt*(S.race?0:3)*P.tank*(boosting?1.6:1);
