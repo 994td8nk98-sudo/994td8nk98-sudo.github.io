@@ -36,6 +36,7 @@ h1{margin:0;font:900 clamp(44px,15vw,76px)/.92 Impact,"Arial Narrow",sans-serif;
 table{border-collapse:collapse;font-size:14px;line-height:1.35;text-align:left}td,th{padding:5px 8px;border-bottom:1px solid #f3d9a440}
 @media (orientation:landscape) and (max-height:500px){#menu h1+p{display:none}#menu table{font-size:12px}#menu td,#menu th{padding:2px 8px}#race,#go,#help,#res,#quit,#bk{padding:6px 22px}#menu .turn{display:none}}
 @media (orientation:landscape) and (max-height:500px){#menu h1{font-size:32px}.btn.map{padding:5px 12px}#race,#go{padding:7px 22px}#help{padding:4px 22px}#menu{gap:6px}}
+@media (orientation:landscape) and (max-height:500px){#menu h1+p{display:block}#menu h1+button{margin-top:4px}#begin{padding:7px 40px}#menu #bk{padding:3px 18px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -94,13 +95,17 @@ reset();
 let mode=false;
 function start(m){if(typeof m==='boolean')mode=m;reset();$('pause').hidden=false;if(mode)grid();state='play';menu.hidden=true;boostBtn.hidden=false;initAudio();SFX.click()}
 let level='medium';try{level=localStorage.getItem('dr-level')||'medium'}catch(e){}
-const LEVELS={easy:{v:56.5,catchUp:3,surge:5},medium:{v:60.5,catchUp:6,surge:7},hard:{v:62,catchUp:7,surge:8}};if(!LEVELS[level])level='medium';
+const LEVELS={easy:{v:40,catchUp:2,surge:3,hit:.7},medium:{v:42,catchUp:4,surge:4,hit:1},hard:{v:44,catchUp:5,surge:5,hit:1.5}};if(!LEVELS[level])level='medium';
 let mapId='desert';try{mapId=localStorage.getItem('dr-map')||'desert'}catch(e){}
 if(!['desert','mountains','forest'].includes(mapId))mapId='desert';
-function title(){menu.hidden=false;$('pause').hidden=true;menu.innerHTML=`<h1>DUST <br>REAVER</h1><p>Pick a map and race difficulty</p><div class="maps">${['desert','mountains','forest'].map(m=>`<button class="btn map${m===mapId?' on':''}" data-m="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div><div class="maps">${Object.keys(LEVELS).map(m=>`<button class="btn map lv${m===level?' on':''}" data-l="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><button class="btn alt" id="help">Controls</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;
- $('go').onclick=()=>start(false);$('race').onclick=()=>start(true);$('help').onclick=()=>controls(title);
- menu.querySelectorAll('.lv').forEach(q=>q.onclick=()=>{level=q.dataset.l;try{localStorage.setItem('dr-level',level)}catch(e){}title()});
- menu.querySelectorAll('[data-m]').forEach(q=>q.onclick=()=>{mapId=q.dataset.m;try{localStorage.setItem('dr-map',mapId)}catch(e){}applyMap();title()})}
+function title(){menu.hidden=false;$('pause').hidden=true;menu.innerHTML=`<h1>DUST <br>REAVER</h1><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><button class="btn alt" id="help">Controls</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;
+ $('go').onclick=()=>setup(false);$('race').onclick=()=>setup(true);$('help').onclick=()=>controls(title)}
+const cap=m=>m[0].toUpperCase()+m.slice(1);
+function setup(race){menu.innerHTML=`<h1>${race?'RACE':'COMBAT'}</h1><p>Map</p><div class="maps">${['desert','mountains','forest'].map(m=>`<button class="btn map${m===mapId?' on':''}" data-m="${m}">${cap(m)}</button>`).join('')}</div><p>Difficulty</p><div class="maps">${Object.keys(LEVELS).map(m=>`<button class="btn map${m===level?' on':''}" data-l="${m}">${cap(m)}</button>`).join('')}</div><button class="btn" id="begin">Start</button><button class="btn alt" id="bk">Back</button>`;
+ const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}setup(race)};
+ menu.querySelectorAll('[data-m]').forEach(q=>q.onclick=()=>{mapId=q.dataset.m;applyMap();save('dr-map',mapId)});
+ menu.querySelectorAll('[data-l]').forEach(q=>q.onclick=()=>{level=q.dataset.l;save('dr-level',level)});
+ $('begin').onclick=()=>start(race);$('bk').onclick=title}
 function controls(back){menu.hidden=false;menu.innerHTML=`<h1>CONTROLS</h1><table><tr><th></th><th>Phone</th><th>Keyboard</th></tr><tr><td>Steer</td><td>Drag left or right</td><td>Arrows or A / D</td></tr><tr><td>Boost</td><td>BOOST button or second finger</td><td>Space</td></tr><tr><td>Pause</td><td>Menu button</td><td>Esc</td></tr><tr><td>Shoot</td><td colspan="2">Automatic in Combat run</td></tr></table><p><b>Race:</b> pass five rivals before the finish. <b>Combat:</b> grab fuel cans and take down the War Rig.</p><button class="btn" id="bk">Back</button>`;$('bk').onclick=back}
 function pause(){if(state!=='play')return;state='paused';drag=null;keys={};boostBtn.hidden=true;$('pause').hidden=true;pauseMenu()}
 function pauseMenu(){menu.hidden=false;menu.innerHTML=`<h1>PAUSED</h1><button class="btn" id="res">Resume</button><button class="btn alt" id="help">Controls</button><button class="btn alt" id="quit">Main menu</button>`;
@@ -109,7 +114,7 @@ function resume(){state='play';menu.hidden=true;boostBtn.hidden=false;$('pause')
 function toMenu(){reset();state='menu';boostBtn.hidden=true;title()}
 $('pause').onclick=pause;
 title();
-function boost(){if(state!=='play'||P.bcd>0)return;P.boost=2;P.bcd=5.5;SFX.boost();shake=8}
+function boost(){if(state!=='play'||P.bcd>0)return;P.boost=1.6;P.bcd=7;SFX.boost();shake=8}
 boostBtn.addEventListener('pointerdown',e=>{e.stopPropagation();boost()});
 $('snd').onclick=()=>{muted=!muted;initAudio();out&&(out.gain.value=muted?0:.9);$('snd').textContent=muted?'Sound off':'Sound on'};
 c.addEventListener('pointerdown',e=>{if(drag&&drag.id!==e.pointerId){boost();return}drag={id:e.pointerId,x:e.clientX,px:P.tx}});
@@ -119,7 +124,7 @@ addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){e.preventDefa
 addEventListener('keydown',e=>{if(e.code==='Escape')state==='paused'?resume():pause()});
 addEventListener('keyup',e=>keys[e.code]=0);
 function burst(x,z,n,col,sp){for(let i=0;i<n;i++)fx.push({x,z,dx:rnd(-1,1)*sp,dy:rnd(-1.5,.3)*sp*60,oy:-10,t:rnd(.3,.8),col,r:rnd(3,9)})}
-function hurt(d){if(P.inv>0||P.boost>0)return;P.hp-=d;P.inv=.7;shake=12;SFX.hurt();burst(P.x,0,12,'#ffb23f',.5);navigator.vibrate&&navigator.vibrate(60)}
+function hurt(d){if(P.inv>0||P.boost>0)return;P.hp-=d*LEVELS[level].hit;if(d>=16)S.slow=1.2;P.inv=.7;shake=12;SFX.hurt();burst(P.x,0,12,'#ffb23f',.5);navigator.vibrate&&navigator.vibrate(60)}
 function kill(f){f.dead=1;S.score+=f.pts;burst(f.x,f.z,f.kind==='rig'?90:28,'#ff7b23',.8);burst(f.x,f.z,14,'#3a2a22',.5);SFX.boom(f.kind==='rig');shake=Math.max(shake,f.kind==='rig'?26:6);
  if(f.kind==='rig'){S.boss=null;bad=[];setTimeout(upgrade,900)}else if(Math.random()<.3)items.push({x:f.x,z:f.z,type:Math.random()<.65?'fuel':'fix'})}
 function upgrade(){if(state==='paused'){setTimeout(upgrade,500);return}if(state!=='play')return;$('pause').hidden=true;SFX.win();state='upgrade';boostBtn.hidden=true;drag=null;keys={};
@@ -150,17 +155,17 @@ function steerFoe(f,dt){
   toward(f,P.x+Math.sin(f.age*.9)*.9,.55,dt);
   if(!f.rage&&f.hp<f.full/2){f.rage=1;S.msg='THE RIG IS FURIOUS';S.mt=2;SFX.horn();for(const x of[-1.4,1.4])foes.push({kind:'bike',x,z:70,hp:2,w:.11,pts:100,hold:-8,cd:2,ph:rnd(0,6),age:0})}}
  for(const o of foes)if(o!==f&&o.kind!=='rig'&&f.kind!=='rig'&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<f.w+o.w)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt*.7,-1.8,1.8)}
-function grid(){S.race=true;S.goal=2200;S.msg='Get to 1st';S.nextBoss=Infinity;
+function grid(){S.race=true;S.goal=1600;S.msg='Get to 1st';S.nextBoss=Infinity;
  ['#c2452a','#c9962e','#5a6b8c','#d8d0c0','#6d7a3a'].forEach((color,i)=>foes.push({kind:'racer',color,x:[-1.2,1.1,-.6,.8,0][i],z:8+i*7,hp:999,w:.24,pts:0,v:LEVELS[level].v+i*1.8,age:0,ph:i*1.7}))}
 const place=()=>1+foes.filter(f=>f.kind==='racer'&&f.z>0).length,ordinal=n=>n+(['st','nd','rd'][n-1]||'th');
-function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-9:f.z<-10?LEVELS[level].catchUp:0,burstSpeed=Math.sin(f.age*.5+f.ph*3)>.85?LEVELS[level].surge:0;f.z+=(Math.min(f.v,38+f.age*1.3)+rubber+burstSpeed-speed)*dt;
+function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-9:f.z<-10?LEVELS[level].catchUp:0,burstSpeed=Math.sin(f.age*.5+f.ph*3)>.85?LEVELS[level].surge:0;f.z+=(Math.min(f.v,32+f.age*1.3)+rubber+burstSpeed-speed)*dt;
   f.x=clamp(f.x+Math.cos(f.age*.9+f.ph)*dt*.45,-1.7,1.7);
   for(const o of foes)if(o!==f&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<.45)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt,-1.7,1.7);
   if(Math.abs(f.z)<3.6&&Math.abs(f.x-P.x)<.56){const side=P.x<f.x?1:-1;f.x=clamp(P.x+side*.58,-2.3,2.3);P.tx=clamp(P.tx-side*.3,-1.8,1.8);if(P.boost>0){f.z-=3;SFX.ping()}else hurt(5)}}
  if(S.dist>=S.goal)finish()}
 function finish(){$('pause').hidden=true;const n=place();state='over';boostBtn.hidden=true;SFX[n<4?'win':'over']();menu.hidden=false;
  menu.innerHTML=`<h1>${ordinal(n).toUpperCase()}</h1><p>${n===1?'You won the run.':'Save your boost for the final stretch.'}<br>Time ${S.t.toFixed(1)} s</p><button class="btn" id="go">Race again</button><button class="btn" id="back">Menu</button>`;setTimeout(()=>{const b=$('go');if(b&&$('back')){b.onclick=start;$('back').onclick=()=>{reset();state='menu';title()}}},500)}
-function update(dt){S.t+=dt;const boosting=P.boost>0,speed=S.race?(boosting?88:Math.min(62,42+S.t*1.3)):boosting?85:Math.min(58,39+(S.level-1)*4+S.t*.3);S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
+function update(dt){S.t+=dt;const boosting=P.boost>0,speed=(S.race?(boosting?64:Math.min(46,32+S.t)):boosting?62:Math.min(45,32+(S.level-1)*3+S.t*.25))*(S.slow>0&&!boosting?.7:1);S.slow-=dt;S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
  S.dist+=speed*dt*.55;S.score+=speed*dt*.3;S.mt-=dt;P.boost-=dt;if(P.bcd>0&&P.bcd<=dt)SFX.ready();P.bcd-=dt;if(P.fuel<25&&(S.low=(S.low||0)-dt)<=0){S.low=1.4;SFX.low()}P.inv-=dt;
  P.fuel-=dt*(S.race?0:3)*P.tank*(boosting?1.6:1);
  if(Math.random()<dt*.25)S.tc=rnd(-.7,.7);S.curve+=(S.tc-S.curve)*dt*.6;
