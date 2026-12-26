@@ -37,6 +37,8 @@ table{border-collapse:collapse;font-size:14px;line-height:1.35;text-align:left}t
 @media (orientation:landscape) and (max-height:500px){#menu h1+p{display:none}#menu table{font-size:12px}#menu td,#menu th{padding:2px 8px}#race,#go,#help,#res,#quit,#bk{padding:6px 22px}#menu .turn{display:none}}
 @media (orientation:landscape) and (max-height:500px){#menu h1{font-size:32px}.btn.map{padding:5px 12px}#race,#go{padding:7px 22px}#help{padding:4px 22px}#menu{gap:6px}}
 @media (orientation:landscape) and (max-height:500px){#menu h1+p{display:block}#menu h1+button{margin-top:4px}#begin{padding:7px 40px}#menu #bk{padding:3px 18px;font-size:14px}}
+a.btn{text-decoration:none;display:inline-block}
+@media (orientation:landscape) and (max-height:500px){#world{padding:6px 22px;min-width:156px;text-align:center}}
 </style>
 </head>
 <body>
@@ -98,7 +100,7 @@ let level='medium';try{level=localStorage.getItem('dr-level')||'medium'}catch(e)
 const LEVELS={easy:{v:40,catchUp:2,surge:3,hit:.7},medium:{v:42,catchUp:4,surge:4,hit:1},hard:{v:44,catchUp:5,surge:5,hit:1.5}};if(!LEVELS[level])level='medium';
 let mapId='desert';try{mapId=localStorage.getItem('dr-map')||'desert'}catch(e){}
 if(!['desert','mountains','forest'].includes(mapId))mapId='desert';
-function title(){menu.hidden=false;$('pause').hidden=true;menu.innerHTML=`<h1>DUST <br>REAVER</h1><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><button class="btn alt" id="help">Controls</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;
+function title(){menu.hidden=false;$('pause').hidden=true;menu.innerHTML=`<h1>DUST <br>REAVER</h1><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><a class="btn" id="world" href="city.html">Open world</a><button class="btn alt" id="help">Controls</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;
  $('go').onclick=()=>setup(false);$('race').onclick=()=>setup(true);$('help').onclick=()=>controls(title)}
 const cap=m=>m[0].toUpperCase()+m.slice(1);
 function setup(race){menu.innerHTML=`<h1>${race?'RACE':'COMBAT'}</h1><p>Map</p><div class="maps">${['desert','mountains','forest'].map(m=>`<button class="btn map${m===mapId?' on':''}" data-m="${m}">${cap(m)}</button>`).join('')}</div><p>Difficulty</p><div class="maps">${Object.keys(LEVELS).map(m=>`<button class="btn map${m===level?' on':''}" data-l="${m}">${cap(m)}</button>`).join('')}</div><button class="btn" id="begin">Start</button><button class="btn alt" id="bk">Back</button>`;
