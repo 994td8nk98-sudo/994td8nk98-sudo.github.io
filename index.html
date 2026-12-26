@@ -331,7 +331,15 @@ function render(){R.getDrawingBufferSize(bufSize);const w=bufSize.x,h=bufSize.y,
  fogU.sunDir.value.copy(sunDisc.position).sub(cam.position).normalize();fogU.time.value=S.t;fogU.scroll.value=scrollNow()%2000;fogU.fogAmt.value=fogOn?1:0;fogU.px.value.set(1/w,1/h);
  post(fogMat,null)}
 $('fog').onclick=()=>{fogOn=!fogOn;$('fog').textContent=fogOn?'Quality high':'Quality low'};
-function draw(){const scroll=scrollNow();terrain();
+// finish line: a checkered arch and a painted strip that follows the dunes
+const checks=(q,x,y,cols,rows,c)=>{for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){q.fillStyle=(i+j)%2?'#f4efe4':'#14100f';q.fillRect(x+i*c,y+j*c,c,c)}};
+const flat=draw=>{const k=document.createElement('canvas');k.width=1024;k.height=192;draw(k.getContext('2d'));return new THREE.CanvasTexture(k)};
+const arch=new THREE.Group(),banner=new THREE.Mesh(new THREE.PlaneGeometry(23,4.3),new THREE.MeshBasicMaterial({side:THREE.FrontSide,fog:false,map:flat(q=>{checks(q,0,0,32,6,32);q.fillStyle='#c4321a';q.fillRect(192,32,640,128);q.fillStyle='#fff';q.font='900 112px Impact,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('FINISH',512,100)})}));
+banner.position.y=8.6;arch.add(banner);for(const x of[-11.8,11.8]){add(arch,CUBE,mat('#3a2620'),x,4,0,.6,18,.6);add(arch,BALL,lit('#ffd23f'),x,13.3,0,1.6,1.6,1.6)}scene.add(arch);
+const LN=46,lineGeo=new THREE.PlaneGeometry(23,3.6,LN,1),finishLine=new THREE.Mesh(lineGeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:flat(q=>checks(q,0,0,16,3,64))}));finishLine.frustumCulled=false;scene.add(finishLine);
+function drawFinish(){const z=S.race?(S.goal-S.dist)*1.8:999,show=z<170;arch.visible=finishLine.visible=show;if(!show)return;
+ arch.position.set(0,H3(0,z),-z);const p=lineGeo.attributes.position;for(let i=0;i<p.count;i++){const col=i%(LN+1),x=-11.5+col*23/LN,dz=i<=LN?1.8:-1.8;p.setXYZ(i,x,H3(x,z+dz)+.34,-(z+dz))}p.needsUpdate=true}
+function draw(){const scroll=scrollNow();terrain();drawFinish();
  for(const p of props){const z=((p.z0-scroll)%133+133)%133-10;p.v.position.set(p.x,H3(p.x,z),-z)}
  const hx=wx(P.x),gy=H3(hx,0),dt=1/60;
  if(state==='play'){const J=hero.userData;J.vy=(J.vy||0)-28*dt;J.y=(J.y??gy)+J.vy*dt;
