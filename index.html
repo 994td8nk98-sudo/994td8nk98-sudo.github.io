@@ -30,6 +30,11 @@ h1{margin:0;font:900 clamp(44px,15vw,76px)/.92 Impact,"Arial Narrow",sans-serif;
 .turn{opacity:.75;font-size:13px}
 @media (orientation:landscape){.turn{display:none}}
 @media (orientation:landscape) and (max-height:500px){#menu{gap:8px;padding:10px}#menu h1{font-size:40px}#menu h1 br{display:none}#menu p{max-width:64ch;font-size:13px;line-height:1.35}#menu .btn{padding:9px 22px}#menu .card{max-width:360px;padding:6px 16px}#race,#go,#back{min-width:200px}}
+#pause{position:absolute;right:12px;top:136px;font-size:12px;padding:6px 10px;background:#1a0d0a99}
+.maps{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.btn.map{font-size:15px;padding:9px 12px;background:transparent}.btn.map.on{background:#1f7a70;border-color:var(--teal)}
+.btn.alt{background:transparent}
+table{border-collapse:collapse;font-size:14px;line-height:1.35;text-align:left}td,th{padding:5px 8px;border-bottom:1px solid #f3d9a440}
+@media (orientation:landscape) and (max-height:500px){#menu h1+p{display:none}#menu table{font-size:12px}#menu td,#menu th{padding:2px 8px}#race,#go,#help,#res,#quit,#bk{padding:6px 22px}#menu .turn{display:none}}
 </style>
 </head>
 <body>
@@ -37,6 +42,7 @@ h1{margin:0;font:900 clamp(44px,15vw,76px)/.92 Impact,"Arial Narrow",sans-serif;
 <button id="boost" class="btn" hidden>BOOST</button>
 <button id="snd" class="btn">Sound on</button>
 <button id="fog" class="btn">Quality high</button>
+<button id="pause" class="btn" hidden>Menu</button>
 <div id="menu"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -85,8 +91,19 @@ S={dist:0,score:0,curve:0,tc:0,spawn:1,item:3,nextBoss:1200,boss:null,level:1,ms
 foes=[];shots=[];bad=[];items=[];fx=[]}
 reset();
 let mode=false;
-function start(m){if(typeof m==='boolean')mode=m;reset();if(mode)grid();state='play';menu.hidden=true;boostBtn.hidden=false;initAudio();SFX.click()}
-function title(){menu.hidden=false;menu.innerHTML=`<h1>DUST <br>REAVER</h1><p><b>Drag to steer.</b> Your guns fire by themselves. <b>BOOST</b> (or tap with a second finger) rams raiders and shrugs off damage.</p><p>Grab green fuel cans before the tank runs dry. Kill the War Rig to win upgrades.</p><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;$('go').onclick=()=>start(false);$('race').onclick=()=>start(true)}
+function start(m){if(typeof m==='boolean')mode=m;reset();$('pause').hidden=false;if(mode)grid();state='play';menu.hidden=true;boostBtn.hidden=false;initAudio();SFX.click()}
+let mapId='desert';try{mapId=localStorage.getItem('dr-map')||'desert'}catch(e){}
+if(!['desert','mountains','forest'].includes(mapId))mapId='desert';
+function title(){menu.hidden=false;$('pause').hidden=true;menu.innerHTML=`<h1>DUST <br>REAVER</h1><p>Pick a map</p><div class="maps">${['desert','mountains','forest'].map(m=>`<button class="btn map${m===mapId?' on':''}" data-m="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div><button class="btn" id="race">Race</button><button class="btn" id="go">Combat run</button><button class="btn alt" id="help">Controls</button><p class="turn">Turn your phone sideways for a wider view.</p><p>Best: ${best}</p>`;
+ $('go').onclick=()=>start(false);$('race').onclick=()=>start(true);$('help').onclick=()=>controls(title);
+ menu.querySelectorAll('.map').forEach(q=>q.onclick=()=>{mapId=q.dataset.m;try{localStorage.setItem('dr-map',mapId)}catch(e){}applyMap();title()})}
+function controls(back){menu.hidden=false;menu.innerHTML=`<h1>CONTROLS</h1><table><tr><th></th><th>Phone</th><th>Keyboard</th></tr><tr><td>Steer</td><td>Drag left or right</td><td>Arrows or A / D</td></tr><tr><td>Boost</td><td>BOOST button or second finger</td><td>Space</td></tr><tr><td>Pause</td><td>Menu button</td><td>Esc</td></tr><tr><td>Shoot</td><td colspan="2">Automatic in Combat run</td></tr></table><p><b>Race:</b> pass five rivals before the finish. <b>Combat:</b> grab fuel cans and take down the War Rig.</p><button class="btn" id="bk">Back</button>`;$('bk').onclick=back}
+function pause(){if(state!=='play')return;state='paused';drag=null;keys={};boostBtn.hidden=true;$('pause').hidden=true;pauseMenu()}
+function pauseMenu(){menu.hidden=false;menu.innerHTML=`<h1>PAUSED</h1><button class="btn" id="res">Resume</button><button class="btn alt" id="help">Controls</button><button class="btn alt" id="quit">Main menu</button>`;
+ $('res').onclick=resume;$('help').onclick=()=>controls(pauseMenu);$('quit').onclick=toMenu}
+function resume(){state='play';menu.hidden=true;boostBtn.hidden=false;$('pause').hidden=false}
+function toMenu(){reset();state='menu';boostBtn.hidden=true;title()}
+$('pause').onclick=pause;
 title();
 function boost(){if(state!=='play'||P.bcd>0)return;P.boost=2;P.bcd=5.5;SFX.boost();shake=8}
 boostBtn.addEventListener('pointerdown',e=>{e.stopPropagation();boost()});
@@ -94,18 +111,19 @@ $('snd').onclick=()=>{muted=!muted;initAudio();out&&(out.gain.value=muted?0:.9);
 c.addEventListener('pointerdown',e=>{if(drag&&drag.id!==e.pointerId){boost();return}drag={id:e.pointerId,x:e.clientX,px:P.tx}});
 addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id&&state==='play')P.tx=clamp(drag.px+(e.clientX-drag.x)/(Math.min(W,H*.8)*.27),-1.8,1.8)});
 const up=e=>{if(drag&&e.pointerId===drag.id)drag=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
-addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){e.preventDefault();state==='play'?boost():state!=='upgrade'&&start()}});
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space'){e.preventDefault();state==='play'?boost():state!=='upgrade'&&state!=='paused'&&start()}});
+addEventListener('keydown',e=>{if(e.code==='Escape')state==='paused'?resume():pause()});
 addEventListener('keyup',e=>keys[e.code]=0);
 function burst(x,z,n,col,sp){for(let i=0;i<n;i++)fx.push({x,z,dx:rnd(-1,1)*sp,dy:rnd(-1.5,.3)*sp*60,oy:-10,t:rnd(.3,.8),col,r:rnd(3,9)})}
 function hurt(d){if(P.inv>0||P.boost>0)return;P.hp-=d;P.inv=.7;shake=12;SFX.hurt();burst(P.x,0,12,'#ffb23f',.5);navigator.vibrate&&navigator.vibrate(60)}
 function kill(f){f.dead=1;S.score+=f.pts;burst(f.x,f.z,f.kind==='rig'?90:28,'#ff7b23',.8);burst(f.x,f.z,14,'#3a2a22',.5);SFX.boom(f.kind==='rig');shake=Math.max(shake,f.kind==='rig'?26:6);
  if(f.kind==='rig'){S.boss=null;bad=[];setTimeout(upgrade,900)}else if(Math.random()<.3)items.push({x:f.x,z:f.z,type:Math.random()<.65?'fuel':'fix'})}
-function upgrade(){if(state!=='play')return;SFX.win();state='upgrade';boostBtn.hidden=true;drag=null;keys={};
+function upgrade(){if(state==='paused'){setTimeout(upgrade,500);return}if(state!=='play')return;$('pause').hidden=true;SFX.win();state='upgrade';boostBtn.hidden=true;drag=null;keys={};
  const all=[['Twin cannons','One more gun barrel',()=>P.guns=Math.min(3,P.guns+1)],['Hot rounds','Shots hit 40% harder',()=>P.dmg*=1.4],['Scrap armor','More max health, full repair',()=>{P.max+=30;P.hp=P.max}],['Deep tank','Fuel lasts longer, refilled',()=>{P.tank*=.75;P.fuel=100}]].filter(u=>!(u[0]==='Twin cannons'&&P.guns>=3)).sort(()=>Math.random()-.5).slice(0,3);
  menu.hidden=false;menu.innerHTML=`<h1>RIG DOWN</h1><p>Strip it for parts. Pick one.</p>`;
- all.forEach(u=>{const b=document.createElement('button');b.className='btn card';b.innerHTML=u[0]+'<small>'+u[1]+'</small>';b.onclick=()=>{SFX.click();u[2]();S.level++;S.nextBoss=S.dist+1400;S.msg='Stage '+S.level;S.mt=2;P.fuel=Math.max(P.fuel,70);P.inv=2;menu.hidden=true;boostBtn.hidden=false;state='play'};menu.appendChild(b)})}
-function over(why){SFX.over();state='over';boostBtn.hidden=true;const rec=S.score>best;if(rec){best=S.score|0;try{localStorage.setItem('dr-best',best)}catch(e){}}
- menu.hidden=false;menu.innerHTML=`<h1>WRECKED</h1><p>${why}</p><p>Score <b>${S.score|0}</b> · ${S.dist|0} m · stage ${S.level}<br>${rec?'New best!':'Best: '+best}</p><button class="btn" id="go">Ride again</button>`;setTimeout(()=>{const b=$('go');b&&(b.onclick=start)},500)}
+ all.forEach(u=>{const b=document.createElement('button');b.className='btn card';b.innerHTML=u[0]+'<small>'+u[1]+'</small>';b.onclick=()=>{SFX.click();u[2]();S.level++;S.nextBoss=S.dist+1400;S.msg='Stage '+S.level;S.mt=2;P.fuel=Math.max(P.fuel,70);P.inv=2;menu.hidden=true;boostBtn.hidden=false;$('pause').hidden=false;state='play'};menu.appendChild(b)})}
+function over(why){$('pause').hidden=true;SFX.over();state='over';boostBtn.hidden=true;const rec=S.score>best;if(rec){best=S.score|0;try{localStorage.setItem('dr-best',best)}catch(e){}}
+ menu.hidden=false;menu.innerHTML=`<h1>WRECKED</h1><p>${why}</p><p>Score <b>${S.score|0}</b> · ${S.dist|0} m · stage ${S.level}<br>${rec?'New best!':'Best: '+best}</p><button class="btn" id="go">Ride again</button><button class="btn alt" id="back">Main menu</button>`;setTimeout(()=>{const b=$('go');if(b){b.onclick=start;$('back').onclick=toMenu}},500)}
 const KINDS={bike:{hp:2,w:.11,pts:100},buggy:{hp:6,w:.19,pts:250},truck:{hp:14,w:.27,pts:500}};
 function spawnFoe(){const r=Math.random(),k=r<.45?'bike':r<.8||S.level<2&&S.dist<500?'buggy':'truck',K=KINDS[k];
  foes.push({kind:k,x:clamp(P.x+rnd(-1,1),-1.7,1.7),z:90,hp:K.hp*(1+(S.level-1)*.3),w:K.w,pts:K.pts,hold:k==='bike'?-8:rnd(9,30),cd:rnd(1,2.5),ph:rnd(0,6),age:0})}
@@ -136,7 +154,7 @@ function raceStep(dt,speed){for(const f of foes){f.age+=dt;const rubber=f.z>45?-
   for(const o of foes)if(o!==f&&Math.abs(o.z-f.z)<4&&Math.abs(o.x-f.x)<.45)f.x=clamp(f.x+(f.x<o.x?-1:1)*dt,-1.7,1.7);
   if(Math.abs(f.z)<3.6&&Math.abs(f.x-P.x)<.56){const side=P.x<f.x?1:-1;f.x=clamp(P.x+side*.58,-2.3,2.3);P.tx=clamp(P.tx-side*.3,-1.8,1.8);if(P.boost>0){f.z-=3;SFX.ping()}else hurt(5)}}
  if(S.dist>=S.goal)finish()}
-function finish(){const n=place();state='over';boostBtn.hidden=true;SFX[n<4?'win':'over']();menu.hidden=false;
+function finish(){$('pause').hidden=true;const n=place();state='over';boostBtn.hidden=true;SFX[n<4?'win':'over']();menu.hidden=false;
  menu.innerHTML=`<h1>${ordinal(n).toUpperCase()}</h1><p>${n===1?'You won the run.':'Save your boost for the final stretch.'}<br>Time ${S.t.toFixed(1)} s</p><button class="btn" id="go">Race again</button><button class="btn" id="back">Menu</button>`;setTimeout(()=>{const b=$('go');if(b){b.onclick=start;$('back').onclick=()=>{reset();state='menu';title()}}},500)}
 function update(dt){S.t+=dt;const boosting=P.boost>0,speed=S.race?(boosting?88:Math.min(62,42+S.t*1.3)):boosting?85:Math.min(58,39+(S.level-1)*4+S.t*.3);S.speed=(S.speed||0)+(speed-(S.speed||0))*dt*3;
  S.dist+=speed*dt*.55;S.score+=speed*dt*.3;S.mt-=dt;P.boost-=dt;if(P.bcd>0&&P.bcd<=dt)SFX.ready();P.bcd-=dt;if(P.fuel<25&&(S.low=(S.low||0)-dt)<=0){S.low=1.4;SFX.low()}P.inv-=dt;
@@ -227,7 +245,7 @@ const SEED=Math.random()*1000,hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+SEED
 function noise(x,y){const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v),p=hash(i,j),q=hash(i+1,j),r=hash(i,j+1),t=hash(i+1,j+1);return p+(q-p)*a+(r-p)*b+(p-q-r+t)*a*b}
 const scrollNow=()=>S.dist*1.8;
 // wx,z = position on screen; the noise is sampled in travelled world space
-function H3(x,z){const d=z+scrollNow();return(noise(x/22,d/22)-.5)*5+(noise(x/8+40,d/8)-.5)*1.5+(noise(x/2.6,d/2.6+90)-.5)*.22}
+function H3(x,z){const d=z+scrollNow();return TH.walls*Math.max(0,Math.abs(x)-17)+TH.amp*((noise(x/22,d/22)-.5)*5+(noise(x/8+40,d/8)-.5)*1.5+(noise(x/2.6,d/2.6+90)-.5)*.22)}
 const wx=x=>x*XS,COLS=90,ROWS=110,CELL=1.5,WIDE=1.9;
 // tileable normal maps, built from a height function with whole-number frequencies
 function normalMap(height,strength){const n=256,k=document.createElement('canvas');k.width=k.height=n;const q=k.getContext('2d'),img=q.createImageData(n,n),h=new Float32Array(n*n);
@@ -244,13 +262,14 @@ const ground=new THREE.Mesh(tgeo,new THREE.MeshPhongMaterial({vertexColors:true,
 const lo=new THREE.Color('#7a4128'),hi=new THREE.Color('#d9a25c'),rock=new THREE.Color('#54332a'),tc=new THREE.Color();
 function terrain(){const p=tgeo.attributes.position,c=tgeo.attributes.color,uv=tgeo.attributes.uv,sc=scrollNow(),shift=sc%CELL;let k=0;
  for(let j=0;j<=ROWS;j++){const z=(ROWS-j)*CELL-shift-16,d=z+sc;for(let i=0;i<=COLS;i++,k++){const x=(i-COLS/2)*WIDE,h=H3(x,z);p.setXYZ(k,x,h,-z);uv.setXY(k,x/9,d/9);
-  tc.copy(lo).lerp(hi,clamp(h/4+.5+(noise(x/1.7,d/1.7)-.5)*.6,0,1));const patch=noise(x/13+7,d/13);if(patch>.62)tc.lerp(rock,Math.min(1,(patch-.62)*6));c.setXYZ(k,tc.r,tc.g,tc.b)}}
+  tc.copy(lo).lerp(hi,clamp(h/4+.5+(noise(x/1.7,d/1.7)-.5)*.6,0,1));const patch=noise(x/13+7,d/13);if(patch>.62)tc.lerp(rock,Math.min(1,(patch-.62)*6));if(TH.snow&&h>TH.snow)tc.lerp(white,Math.min(1,(h-TH.snow)/1.8));c.setXYZ(k,tc.r,tc.g,tc.b)}}
  p.needsUpdate=c.needsUpdate=uv.needsUpdate=true;tgeo.computeVertexNormals()}
 const props=[];for(let i=0;i<46;i++){const v=new THREE.Group(),side=i%2?1:-1,t=i%5;
  if(t<2){add(v,CUBE,mat('#3f5a35'),0,1.4,0,.5,2.8,.5);add(v,CUBE,mat('#3f5a35'),.55,1.7,0,.7,.3,.3);add(v,CUBE,mat('#3f5a35'),.85,2.2,0,.3,1.1,.3)}
  else if(t<4){const q=rnd(1,3);add(v,ROCK,mat('#8d4a2e'),0,q*.4,0,q,q,q)}
  else{add(v,CUBE,mat('#3a2620'),0,2,0,.22,4,.22);add(v,CUBE,mat('#e2561f'),.55,3.5,0,1.1,.7,.08)}
  scene.add(v);props.push({v,x:side*rnd(12,32),z0:i*2.9})}
+const farDesert=new THREE.Group();scene.add(farDesert);
 const cliffMat=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95,metalness:0});
 const strata=['#7a2f1e','#a5482a','#8c3822','#c0653a','#6a2819','#b0553a'].map(h=>new THREE.Color(h));
 const cliffGeos=[0,1,2,3,4].map(n=>{let q=new THREE.CylinderGeometry(.62,1,1,18,10).toNonIndexed();const p=q.attributes.position,col=new Float32Array(p.count*3);
@@ -258,7 +277,7 @@ const cliffGeos=[0,1,2,3,4].map(n=>{let q=new THREE.CylinderGeometry(.62,1,1,18,
   if(Math.hypot(x,z)>.01){x*=k;z*=k}if(y>.49)y+=hash(Math.round(a*3)+n,3)*.22-.08;p.setXYZ(i,x,y,z);const c=strata[(band+n)%strata.length];col.set([c.r,c.g,c.b],i*3)}
  q.setAttribute('color',new THREE.BufferAttribute(col,3));q.computeVertexNormals();return q});
 const cliffs=[];for(let i=0;i<34;i++){const side=i%2?1:-1,h=rnd(7,19),m=add(scene,cliffGeos[i%5],cliffMat,0,0,0,rnd(5,9),h,rnd(5,10));m.castShadow=false;cliffs.push({m,x:side*rnd(27,44),z0:i*5.3,h})}
-for(let i=0;i<14;i++){const h=rnd(12,30);add(scene,cliffGeos[i%5],cliffMat,(i-7)*17+rnd(-6,6),h/2-3,-rnd(150,185),rnd(9,18),h,9).castShadow=false}
+for(let i=0;i<14;i++){const h=rnd(12,30);add(farDesert,cliffGeos[i%5],cliffMat,(i-7)*17+rnd(-6,6),h/2-3,-rnd(150,185),rnd(9,18),h,9).castShadow=false}
 const rockMats={},rocky=c=>rockMats[c]||(rockMats[c]=new THREE.MeshPhongMaterial({color:c,normalMap:rockN,shininess:6,specular:'#1a0e08'}));
 scene.traverse(o=>{if(o.isMesh&&(o.geometry===ROCK||o.geometry.type==='CylinderGeometry'&&o!==sunDisc&&o.geometry!==WHEEL))o.material=rocky('#'+o.material.color.getHexString())});
 const live=new Map(),parts=[];for(let i=0;i<220;i++){const m=add(scene,CUBE,lit('#fff'),0,0,0);m.castShadow=false;m.visible=false;parts.push(m)}
@@ -275,11 +294,11 @@ let puffI=0;const puff=(x,z)=>{const p=puffs[puffI++%puffs.length];p.life=1;p.x=
 function dust(){if(state!=='play')return;if(Math.random()<.8)puff(hero.position.x+(Math.random()<.5?-1:1),-1.8);for(const f of foes)if(f.z<60&&Math.random()<.25)puff(wx(f.x)+rnd(-.8,.8),f.z-2);
  for(const p of puffs){p.life-=.022;p.m.visible=p.life>0;if(p.life<=0)continue;p.z-=.3;p.y+=.015;p.m.position.set(p.x,p.y,-p.z);p.m.scale.setScalar(.7+(1-p.life)*2.6);p.m.material.opacity=p.life*.3}}
 // standing water in the low ground, with a planar reflection
-const WATER=-1.55,refl=new THREE.WebGLRenderTarget(2,2),mirror=new THREE.PerspectiveCamera(),texM=new THREE.Matrix4(),waterU={t:{value:refl.texture},m:{value:texM},time:{value:0},scroll:{value:0},on:{value:1}};
+let WATER=-1.55;const refl=new THREE.WebGLRenderTarget(2,2),mirror=new THREE.PerspectiveCamera(),texM=new THREE.Matrix4(),waterU={t:{value:refl.texture},m:{value:texM},time:{value:0},scroll:{value:0},on:{value:1},deep:{value:new THREE.Color()}};
 const water=new THREE.Mesh(new THREE.PlaneGeometry(160,190).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:waterU,
  vertexShader:`uniform mat4 m;varying vec4 rc;varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;rc=m*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform sampler2D t;uniform float time,scroll,on;varying vec4 rc;varying vec3 wp;void main(){float d=wp.z-scroll;vec2 rip=vec2(sin(d*3.1+wp.x*1.3+time*3.),sin(wp.x*3.7-d*1.7+time*2.))*.006;
-  vec3 r=on>.5?texture2D(t,rc.xy/rc.w+rip).rgb:vec3(.72,.42,.28);float f=pow(1.-max(dot(normalize(cameraPosition-wp),vec3(0.,1.,0.)),0.),2.);gl_FragColor=vec4(mix(vec3(.11,.07,.06),r,.35+.6*f),1.);}`}));
+ fragmentShader:`uniform sampler2D t;uniform float time,scroll,on;uniform vec3 deep;varying vec4 rc;varying vec3 wp;void main(){float d=wp.z-scroll;vec2 rip=vec2(sin(d*3.1+wp.x*1.3+time*3.),sin(wp.x*3.7-d*1.7+time*2.))*.006;
+  vec3 r=on>.5?texture2D(t,rc.xy/rc.w+rip).rgb:vec3(.72,.42,.28);float f=pow(1.-max(dot(normalize(cameraPosition-wp),vec3(0.,1.,0.)),0.),2.);gl_FragColor=vec4(mix(deep,r,.35+.6*f),1.);}`}));
 water.position.set(0,WATER,-75);scene.add(water);
 function reflect(){if(!fogOn){waterU.on.value=0;return}waterU.on.value=1;
  mirror.copy(cam);mirror.position.y=2*WATER-cam.position.y;const dir=new THREE.Vector3();cam.getWorldDirection(dir);dir.y=-dir.y;mirror.up.set(0,1,0);mirror.lookAt(dir.add(mirror.position));mirror.updateMatrixWorld();
@@ -289,12 +308,12 @@ function reflect(){if(!fogOn){waterU.on.value=0;return}waterU.on.value=1;
 // volumetric fog: march each view ray through height-based, drifting 3D noise
 let fogOn=true;
 const rt=new THREE.WebGLRenderTarget(1,1);rt.depthTexture=new THREE.DepthTexture();rt.depthTexture.type=THREE.UnsignedIntType;
-const fogU={tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},invVP:{value:new THREE.Matrix4()},camPos:{value:new THREE.Vector3()},sunDir:{value:new THREE.Vector3()},time:{value:0},scroll:{value:0},fogAmt:{value:1},px:{value:new THREE.Vector2()},tBloom:{value:null}};
+const fogU={tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},invVP:{value:new THREE.Matrix4()},camPos:{value:new THREE.Vector3()},sunDir:{value:new THREE.Vector3()},time:{value:0},scroll:{value:0},fogAmt:{value:1},dens:{value:1},fogA:{value:new THREE.Vector3()},fogB:{value:new THREE.Vector3()},px:{value:new THREE.Vector2()},tBloom:{value:null}};
 const fogScene=new THREE.Scene(),fogCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),bufSize=new THREE.Vector2();
 const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:fogU,depthTest:false,depthWrite:false,
 vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
 fragmentShader:`
-uniform sampler2D tColor,tDepth,tBloom;uniform float fogAmt;uniform vec2 px;varying vec2 vUv;
+uniform sampler2D tColor,tDepth,tBloom;uniform float fogAmt,dens;uniform vec3 fogA,fogB;uniform vec2 px;varying vec2 vUv;
 float lin(vec2 u){float d=texture2D(tDepth,u).x;return 200./(400.5-d*399.5);}
 float occlusion(){float c=lin(vUv);if(c>70.)return 0.;float o=0.,rad=clamp(260./c,4.,46.);for(int i=0;i<10;i++){float a=float(i)*2.4,k=(float(i)+1.)/10.;vec2 off=vec2(cos(a),sin(a))*k*rad*px;float p=lin(vUv+off),q=lin(vUv-off);float gap=c-(p+q)*.5;o+=smoothstep(.02,.35,gap)*(1.-smoothstep(1.,2.5,gap));}return min(o*.17,.65);}
 vec3 aces(vec3 x){x*=.7;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}uniform mat4 invVP;uniform vec3 camPos,sunDir;uniform float time,scroll;
@@ -310,11 +329,11 @@ void main(){
  float len=length(ray);vec3 rd=ray/len;len=min(len,110.);
  const int STEPS=18;float st=len/float(STEPS),t=st*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453),T=1.;vec3 acc=vec3(0.);
  float glow=pow(max(dot(rd,sunDir),0.),7.);
- vec3 fogCol=mix(vec3(.50,.29,.24),vec3(.92,.62,.32),glow);
+ vec3 fogCol=mix(fogA,fogB,glow);
  for(int i=0;i<STEPS;i++){vec3 p=camPos+rd*t;
   vec3 q=vec3(p.x,p.y*1.8,p.z-scroll)*.11+vec3(time*.25,0.,0.);
   float n=noise(q)*.65+noise(q*2.7)*.35;
-  float d=exp(-max(p.y+1.,0.)*.42)*smoothstep(.34,.75,n)*.10+.0018;
+  float d=exp(-max(p.y+1.,0.)*.42)*smoothstep(.34,.75,n)*.10*dens+.0018*dens;
   d*=smoothstep(5.,22.,t);
   float a=1.-exp(-d*st);acc+=T*a*fogCol;T*=1.-a;t+=st;}
  gl_FragColor=vec4(aces(col*T+acc+texture2D(tBloom,vUv).rgb*1.5*(.35+.65*T)),1.);}`}));
@@ -343,13 +362,49 @@ banner.position.y=8.6;arch.add(banner);for(const x of[-11.8,11.8]){add(arch,CUBE
 const LN=46,lineGeo=new THREE.PlaneGeometry(23,3.6,LN,1),finishLine=new THREE.Mesh(lineGeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:flat(q=>checks(q,0,0,16,3,64))}));finishLine.frustumCulled=false;scene.add(finishLine);
 function drawFinish(){const z=S.race?(S.goal-S.dist)*1.8:999,show=z<170;arch.visible=finishLine.visible=show;if(!show)return;
  arch.position.set(0,H3(0,z),-z);const p=lineGeo.attributes.position;for(let i=0;i<p.count;i++){const col=i%(LN+1),x=-11.5+col*23/LN,dz=i<=LN?1.8:-1.8;p.setXYZ(i,x,H3(x,z+dz)+.34,-(z+dz))}p.needsUpdate=true}
-function draw(){const scroll=scrollNow();terrain();drawFinish();
+const white=new THREE.Color('#eef2f6');let TH;
+const hemi=scene.children.find(o=>o.isHemisphereLight);
+// several shapes merged into one coloured geometry, so a whole forest costs a few draw calls
+function merge(parts){const pos=[],col=[];for(const[g0,color,x,y,z,sx,sy,sz,snowAt]of parts){const q=g0.index?g0.toNonIndexed():g0.clone();q.scale(sx,sy,sz);q.translate(x,y,z);const p=q.attributes.position,c=new THREE.Color(color);
+ for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));const k=snowAt!==undefined&&p.getY(i)>snowAt+hash(p.getX(i),p.getZ(i))*.14?white:c;col.push(k.r,k.g,k.b)}}
+ const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));out.setAttribute('color',new THREE.Float32BufferAttribute(col,3));out.computeVertexNormals();return out}
+const solid=new THREE.MeshLambertMaterial({vertexColors:true}),CYL=new THREE.CylinderGeometry(.5,.6,1,6),TIER=new THREE.ConeGeometry(.5,1,7),CROWN=new THREE.IcosahedronGeometry(.5,0);
+const pine=merge([[CYL,'#4a2f1e',0,.6,0,.4,1.2,.4],[TIER,'#1f4a2c',0,2,0,2.6,2.2,2.6],[TIER,'#27592f',0,3.1,0,2,1.9,2],[TIER,'#316a36',0,4.1,0,1.3,1.6,1.3]]);
+const oak=merge([[CYL,'#553823',0,1.1,0,.55,2.2,.55],[CROWN,'#3d7030',0,3,0,3,2.4,3],[CROWN,'#558a35',.8,3.7,.3,1.9,1.7,1.9],[CROWN,'#2f5c2a',-.9,3.4,-.2,1.8,1.7,1.8]]);
+const bush=merge([[CROWN,'#3f6e2c',0,.35,0,1.5,.9,1.3],[CROWN,'#5b8a34',.6,.25,.2,.9,.6,.9]]);
+function jagged(n){const q=new THREE.ConeGeometry(1,1,11,7).toNonIndexed(),p=q.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),lv=Math.round((y+.5)*7),k=.75+hash(Math.round(a*5)+n*17,lv)*.55;if(Math.hypot(x,z)>.01){p.setX(i,x*k);p.setZ(i,z*k)}}return q}
+const peaks=[0,1,2].map(n=>merge([[jagged(n),n%2?'#5d6470':'#6c6660',0,0,0,1,1,1,.12+n*.04]]));
+// a field of one shape that scrolls past and follows the ground
+function field(geo,count,xMin,xMax,size,tall,onGround){const m=new THREE.InstancedMesh(geo,solid,count);m.castShadow=onGround;m.frustumCulled=false;scene.add(m);
+ const list=[];for(let i=0;i<count;i++){const k=rnd(size[0],size[1]);list.push({x:(i%2?1:-1)*rnd(xMin,xMax),z0:(i+Math.random())*180/count,k,h:k*(tall?rnd(tall[0],tall[1]):1),turn:rnd(0,6)})}
+ return{m,list,onGround}}
+const dummy=new THREE.Object3D();
+const fields={desert:[],
+ mountains:[field(peaks[0],10,38,60,[10,16],[1.2,2],false),field(peaks[1],10,30,48,[7,11],[1.3,2.1],false),field(pine,50,11,28,[.6,1.2],null,true),field(peaks[2],26,10,24,[.6,1.8],[.7,1.1],false)],
+ forest:[field(pine,110,10.5,40,[.9,1.7],null,true),field(oak,70,11,42,[.9,1.5],null,true),field(bush,90,9.5,30,[.6,1.4],null,false)]};
+const farPeaks=new THREE.Group(),farTrees=new THREE.Group();scene.add(farPeaks,farTrees);
+for(let i=0;i<12;i++){const h=rnd(28,55);add(farPeaks,peaks[i%3],solid,(i-6)*19+rnd(-6,6),h/2-6,-rnd(150,185),rnd(16,28),h,12).castShadow=false}
+for(let i=0;i<70;i++){const k=rnd(3,5.5);add(farTrees,i%3?pine:oak,solid,(i-35)*3.4+rnd(-2,2),-2,-rnd(120,160),k,k,k).castShadow=false}
+function drawFields(scroll){for(const f of fields[mapId]){f.list.forEach((t,i)=>{const z=((t.z0-scroll)%180+180)%180-12;dummy.position.set(t.x,f.onGround?H3(t.x,z)-.1:t.h*.42-2,-z);dummy.rotation.set(0,t.turn,0);dummy.scale.set(t.k,t.h,t.k);dummy.updateMatrix();f.m.setMatrixAt(i,dummy.matrix)});f.m.instanceMatrix.needsUpdate=true}}
+const sky=stops=>{const k=document.createElement('canvas');k.width=4;k.height=256;const q=k.getContext('2d'),gr=q.createLinearGradient(0,0,0,256);stops.forEach(a=>gr.addColorStop(...a));q.fillStyle=gr;q.fillRect(0,0,4,256);return new THREE.CanvasTexture(k)};
+const THEMES={
+ desert:{amp:1,walls:0,snow:0,lo:'#7a4128',hi:'#d9a25c',rock:'#54332a',ripple:.45,sky:sky([[0,'#1d0b33'],[.22,'#8c2a3c'],[.36,'#f0752c'],[.42,'#ffc163'],[1,'#ffc163']]),haze:'#e99a55',fogA:[.50,.29,.24],fogB:[.92,.62,.32],dens:1,hemi:['#ffd9a8','#4a2e38'],sun:'#ffc48a',water:-1.55,deep:'#1c120f',dust:'#d9955c'},
+ mountains:{amp:1.45,walls:.32,snow:4.6,lo:'#3d4a26',hi:'#737a4c',rock:'#54504a',ripple:.35,sky:sky([[0,'#14305e'],[.25,'#4a7fc0'],[.42,'#cfe4f2'],[1,'#cfe4f2']]),haze:'#c5d8e8',fogA:[.50,.60,.72],fogB:[.86,.88,.90],dens:.6,hemi:['#dcebff','#3c4250'],sun:'#fff0d8',water:-2.3,deep:'#0e2a3a',dust:'#b9b4a8'},
+ forest:{amp:.75,walls:.05,snow:0,lo:'#2f3d1c',hi:'#64782f',rock:'#4e3a24',ripple:.35,sky:sky([[0,'#2c5a78'],[.25,'#79a9a8'],[.42,'#d6e3b8'],[1,'#d6e3b8']]),haze:'#a9bf94',fogA:[.30,.40,.30],fogB:[.82,.84,.55],dens:1.35,hemi:['#e4f2d0','#263020'],sun:'#ffe6ad',water:-1.25,deep:'#14231a',dust:'#8a6f48'}};
+function applyMap(){TH=THEMES[mapId];lo.set(TH.lo);hi.set(TH.hi);rock.set(TH.rock);scene.background=TH.sky;scene.fog.color.set(TH.haze);
+ hemi.color.set(TH.hemi[0]);hemi.groundColor.set(TH.hemi[1]);sun.color.set(TH.sun);WATER=TH.water;water.position.y=WATER;waterU.deep.value.set(TH.deep);
+ fogU.fogA.value.set(...TH.fogA);fogU.fogB.value.set(...TH.fogB);fogU.dens.value=TH.dens;
+ ground.material.normalMap=mapId==='desert'?sandN:rockN;ground.material.normalScale.set(TH.ripple,TH.ripple);for(const p of puffs)p.m.material.color.set(TH.dust);
+ const d=mapId==='desert';for(const p of props)p.v.visible=d;for(const c of cliffs)c.m.visible=d;farDesert.visible=d;farPeaks.visible=mapId==='mountains';farTrees.visible=mapId==='forest';
+ for(const k in fields)for(const f of fields[k])f.m.visible=k===mapId;trail.length=0}
+function draw(){const scroll=scrollNow();drawFields(scroll);terrain();drawFinish();
  for(const p of props){const z=((p.z0-scroll)%133+133)%133-10;p.v.position.set(p.x,H3(p.x,z),-z)}
  const hx=wx(P.x),gy=H3(hx,0),dt=1/60;
  if(state==='play'){const J=hero.userData;J.vy=(J.vy||0)-28*dt;J.y=(J.y??gy)+J.vy*dt;
   if(J.y<=gy){if(J.vy<-9){SFX.land(-J.vy);shake=Math.max(shake,7);burst(P.x,0,10,'#d9a066',.6)}J.vy=clamp((gy-(J.g??gy))/dt,0,9);J.y=gy}J.g=gy;
   if(J.y-gy<.15&&Math.random()<.7)fx.push({x:P.x+rnd(-.2,.2),z:-1.6,dx:rnd(-.2,.2),dy:-40,oy:20,t:rnd(.2,.45),col:'#e0ad72',r:rnd(3,7)})}
- const hy=state==='play'||state==='upgrade'?Math.max(hero.userData.y??gy,gy):gy;
+ const hy=state!=='menu'&&state!=='over'?Math.max(hero.userData.y??gy,gy):gy;
  hero.position.set(hx,hy,0);
  const steer=P.x-(hero.userData.px??P.x);hero.userData.px=P.x;hero.rotation.order='YXZ';
  hero.rotation.y+=(clamp(-steer*6,-.4,.4)-hero.rotation.y)*.2;
@@ -386,7 +441,7 @@ function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;
  if(state==='play')update(dt);
  if(state!=='upgrade'){for(const f of fx){f.t-=dt;f.x+=f.dx*dt;f.oy+=f.dy*dt;f.dy+=420*dt}fx=fx.filter(f=>f.t>0)}
  draw();engineSound();requestAnimationFrame(loop)}
-requestAnimationFrame(loop);
+applyMap();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
